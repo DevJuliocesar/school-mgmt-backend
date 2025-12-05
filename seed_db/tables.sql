@@ -41,7 +41,8 @@ CREATE TABLE users(
     reporter_id INTEGER DEFAULT NULL,
     status_last_reviewed_dt TIMESTAMP DEFAULT NULL,
     status_last_reviewer_id INTEGER REFERENCES users(id) DEFAULT NULL,
-    is_email_verified BOOLEAN DEFAULT false
+    is_email_verified BOOLEAN DEFAULT false,
+    isDeleted BOOLEAN DEFAULT false
 );
 
 CREATE TABLE user_profiles(

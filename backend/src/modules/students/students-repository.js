@@ -18,7 +18,7 @@ const findAllStudents = async (payload) => {
             t1.is_active AS "systemAccess"
         FROM users t1
         LEFT JOIN user_profiles t3 ON t1.id = t3.user_id
-        WHERE t1.role_id = 3`;
+        WHERE t1.role_id = 3 AND (t1.is_deleted = false OR t1.is_deleted IS NULL)`;
     let queryParams = [];
     if (name) {
         query += ` AND t1.name = $${queryParams.length + 1}`;
@@ -42,6 +42,38 @@ const findAllStudents = async (payload) => {
     const { rows } = await processDBRequest({ query, queryParams });
     return rows;
 }
+
+const findStudents = async ({ offset, limit, search, className, sectionName }) => {
+    let query = `
+      SELECT * FROM users u
+      JOIN user_profiles up ON u.id = up.user_id
+      WHERE u.role_id = 3 AND (u.is_deleted = false OR u.is_deleted IS NULL)
+    `;
+    const queryParams = [];
+    let paramIndex = 1;
+
+    if (search) {
+      query += ` AND u.name ILIKE $${paramIndex}`;
+      queryParams.push(`%${search}%`);
+      paramIndex++;
+    }
+    if (className) {
+      query += ` AND up.class_name = $${paramIndex}`;
+      queryParams.push(className);
+      paramIndex++;
+    }
+    if (sectionName) {
+      query += ` AND up.section_name = $${paramIndex}`;
+      queryParams.push(sectionName);
+      paramIndex++;
+    }
+    
+    query += ` LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryParams.push(limit, offset);
+
+    const { rows } = await processDBRequest({ query, queryParams });
+    return rows;
+  };
 
 const addOrUpdateStudent = async (payload) => {
     const query = "SELECT * FROM student_add_update($1)";
@@ -77,7 +109,7 @@ const findStudentDetail = async (id) => {
         FROM users u
         LEFT JOIN user_profiles p ON u.id = p.user_id
         LEFT JOIN users r ON u.reporter_id = r.id
-        WHERE u.id = $1`;
+        WHERE u.id = $1 AND (u.is_deleted = false OR u.is_deleted IS NULL)`;
     const queryParams = [id];
     const { rows } = await processDBRequest({ query, queryParams });
     return rows[0];
@@ -111,11 +143,24 @@ const findStudentToUpdate = async (paylaod) => {
     return rows;
 }
 
+const deleteStudentById = async (id) => {
+    const query = `
+        UPDATE users
+        SET is_deleted = true, updated_dt = NOW()
+        WHERE id = $1 AND is_deleted = false;
+    `;
+    const queryParams = [id];
+    const { rowCount } = await processDBRequest({ query, queryParams });
+    return rowCount;
+}
+
 module.exports = {
     getRoleId,
-    findAllStudents,
+    findAllStudents, 
+    findStudents,
     addOrUpdateStudent,
     findStudentDetail,
     findStudentToSetStatus,
-    findStudentToUpdate
+    findStudentToUpdate,
+    deleteStudentById
 };

@@ -1,13 +1,22 @@
 const { ApiError, sendAccountVerificationEmail } = require("../../utils");
-const { findAllStudents, findStudentDetail, findStudentToSetStatus, addOrUpdateStudent } = require("./students-repository");
-const { findUserById } = require("../../shared/repository");
+const { findAllStudents, findStudentDetail, findStudentToSetStatus, addOrUpdateStudent, findStudents, deleteStudentById } = require("./students-repository");
 
 const checkStudentId = async (id) => {
-    const isStudentFound = await findUserById(id);
-    if (!isStudentFound) {
+    const student = await findStudentDetail(id);
+    if (!student) {
         throw new ApiError(404, "Student not found");
     }
 }
+
+const getStudents = async ({ page, limit, search, className, sectionName }) => {
+    const offset = (page - 1) * limit;
+    const students = await findStudents({ offset, limit, search, className, sectionName });
+    if (students.length <= 0) {
+        throw new ApiError(404, "Students not found");
+    }
+
+    return students;
+};
 
 const getAllStudents = async (payload) => {
     const students = await findAllStudents(payload);
@@ -69,10 +78,21 @@ const setStudentStatus = async ({ userId, reviewerId, status }) => {
     return { message: "Student status changed successfully" };
 }
 
+const deleteStudent = async (id) => {
+    await checkStudentId(id);
+    const affectedRow = await deleteStudentById(id);
+    if (affectedRow <= 0) {
+        throw new ApiError(500, "Unable to delete student");
+    }
+    return { message: "Student deleted successfully" };
+}
+
 module.exports = {
     getAllStudents,
+    getStudents,
     getStudentDetail,
     addNewStudent,
     setStudentStatus,
     updateStudent,
+    deleteStudent
 };
